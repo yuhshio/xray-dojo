@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="読影道場">
+<title>一般撮影 読影道場（試作版）</title>
+<style>
+:root{--bg:#0b1220;--card:#131c2e;--card2:#1b2740;--line:#2a3a5c;--text:#e6edf7;--sub:#9fb0cc;--accent:#38bdf8;--ok:#22c55e;--ng:#ef4444;--warn:#f59e0b;--l1:#60a5fa;--l2:#34d399;--l3:#fbbf24;--l4:#f97316;--l5:#e879f9}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;line-height:1.6;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:20;background:#0f172aee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:16px;margin:0;flex:1}
+header button{background:none;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 10px;font-size:13px}
+main{max-width:860px;margin:0 auto;padding:14px 14px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.card h2{font-size:17px;margin:0 0 8px}.card h3{font-size:15px;margin:10px 0 6px}
+.sub{color:var(--sub);font-size:13px}
+.btn{display:inline-block;background:var(--accent);color:#04121f;border:none;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}
+.btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);font-weight:500}
+.btn.small{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.mode{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-align:left;color:var(--text);font-size:14px}
+.mode b{display:block;font-size:15px;margin-bottom:2px}
+.mode .sc{color:var(--sub);font-size:12px}
+.lv{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;color:#0b1220;margin-right:4px}
+.lv1{background:var(--l1)}.lv2{background:var(--l2)}.lv3{background:var(--l3)}.lv4{background:var(--l4)}.lv5{background:var(--l5)}
+table.map{width:100%;border-collapse:collapse;font-size:12px}
+table.map th,table.map td{border:1px solid var(--line);padding:4px;text-align:center}
+table.map td.on{background:#0e3a52;color:#fff;font-weight:700;cursor:pointer}
+table.map td.off{color:#4b5d80}
+.choices button{display:block;width:100%;text-align:left;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin:7px 0;font-size:15px;cursor:pointer}
+.choices button.ok{border-color:var(--ok);background:#123d24}
+.choices button.ng{border-color:var(--ng);background:#43161a}
+.exp{background:#0e1a2e;border-left:4px solid var(--accent);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px;white-space:pre-wrap}
+.res-ok{color:var(--ok);font-weight:700}.res-ng{color:var(--ng);font-weight:700}
+.viewer{position:relative;background:#000;border-radius:10px;overflow:auto;max-height:72vh;touch-action:pan-x pan-y}
+.viewer .stage{position:relative;width:100%;margin:0 auto}
+.viewer img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.viewer svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-size:12px;color:var(--sub)}
+.tools input[type=range]{width:90px}
+.mark{fill:none;stroke:#facc15;stroke-width:3;vector-effect:non-scaling-stroke}
+.region{fill:#22c55e33;stroke:#22c55e;stroke-width:2;vector-effect:non-scaling-stroke;stroke-dasharray:6 4}
+.tapdot{fill:#f43f5e;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}
+.anim{animation:pop .6s ease-out both}
+@keyframes pop{from{opacity:0;transform-origin:center;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.draw{stroke-dasharray:400;stroke-dashoffset:400;animation:draw 1.6s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.lbl{fill:#fde047;font-size:3.2px;font-weight:700;paint-order:stroke;stroke:#000;stroke-width:.6px}
+.subtitle{background:#000c;color:#fff;font-size:16px;padding:10px 12px;border-radius:10px;margin-top:8px;min-height:64px}
+.progress{height:6px;background:var(--card2);border-radius:4px;overflow:hidden;margin:8px 0}
+.progress div{height:100%;background:var(--accent);width:0}
+.step{font-size:12px;color:var(--sub)}
+.story{background:#0e1a2e;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:15px;white-space:pre-wrap}
+.vitals{font-family:ui-monospace,Consolas,monospace;color:#7dd3fc}
+.credit{font-size:11px;color:var(--sub);margin-top:4px}
+a{color:var(--accent)}
+.badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--sub);margin-left:4px}
+.warnbox{border:1px solid var(--warn);background:#2a1d05;border-radius:10px;padding:8px 10px;font-size:12px;color:#fde68a}
+</style>
+</head>
+<body>
+<header><h1>一般撮影 読影道場 <span class="badge">試作版 v0.3</span></h1><button onclick="go('home')">ホーム</button></header>
+<main id="app"></main>
+<script src="data/images.js"></script>
+<script src="data/chest1.js"></script>
+<script src="data/chest1-more.js"></script>
+<script src="data/pelvis1.js"></script>
+<script src="data/pelvis1-more.js"></script>
+<script src="data/pelvis1-fa.js"></script>
+<script src="data/chest1-nih.js"></script>
+<script>
+/* ============================================================
+   一般撮影 読影道場 試作版 v0.3 (2026-12-25)
+   v0.3：反復ドリル（画像・4択、正常と異常が半々、苦手を多めに）と正常画像を追加。
+   v0.2：解説動画の読み上げをやめ「図解スライド」（自分のペースで読む）に変更。
+         ステージを data/*.js に分け、骨盤・股関節①を追加。
+   ★医学的内容は作成者（技師）が確認すること。
+   ============================================================ */
+const LEVELS = [
+  {n:1,name:"学生・国試",desc:"正常解剖と撮影法の基本を言葉で説明できる"},
+  {n:2,name:"新卒〜3年目",desc:"ポジショニングの良否を判定し、再撮影を判断できる"},
+  {n:3,name:"当直対応",desc:"見逃してはいけない異常に気づき、すぐ医師に伝えられる"},
+  {n:4,name:"救命救急センター",desc:"外傷初期診療・ポータブル・ICUの画像を素早く評価できる"},
+  {n:5,name:"医師への助言",desc:"鑑別・合併症・追加撮影やCTを根拠つきで提案できる"}
+];
+const REGIONS = ["胸部","腹部","骨盤・股関節","脊椎","上肢","下肢","頭部・顔面","小児","ポータブル"];
+
+// ---------- 保存 ----------
+const SKEY="xraydojo.v1";
+let DB = JSON.parse(localStorage.getItem(SKEY)||'{"best":{},"wrong":{},"log":[]}');
+function save(){localStorage.setItem(SKEY,JSON.stringify(DB))}
+function recordAnswer(id,ok){ DB.box=DB.box||{}; if(ok){ delete DB.wrong[id]; DB.box[id]=Math.min(5,(DB.box[id]||0)+1);} else { DB.wrong[id]=(DB.wrong[id]||0)+1; DB.box[id]=0;} save(); }
+function boxOf(id){return (DB.box&&DB.box[id])||0}
+function pickWeighted(pool,n){ const out=[],p=pool.slice(); while(out.length<n&&p.length){ const w=p.map(x=>Math.pow(2,5-boxOf(x.id))); let r=Math.random()*w.reduce((a,b)=>a+b,0),k=0; while(k<w.length-1&&r>w[k]){r-=w[k];k++} out.push(p.splice(k,1)[0]); } return out; }
+function bestKey(mode){ return CUR.id==='chest1' ? mode : CUR.id+':'+mode; } // v0.1の胸部の記録を引き継ぐ
+function recordRun(mode,score,total){ const k=bestKey(mode); if(!DB.best[k]||score/total>DB.best[k].r) DB.best[k]={s:score,t:total,r:score/total}; DB.log.unshift({d:new Date().toISOString().slice(0,16).replace('T',' '),mode:CUR.title.split(' ')[0]+'・'+mode,score,total}); DB.log=DB.log.slice(0,50); save(); }
+
+// ---------- 共通 ----------
+let CUR = STAGES[0];
+const $app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lvTag=n=>`<span class="lv lv${n}">L${n}</span>`;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function go(page,arg){ window.scrollTo(0,0); (PAGES[page]||PAGES.home)(arg); }
+const MODE_NAME={quiz:'4択',tap:'タップ',slides:'図解スライド'};
+
+function viewerHTML(imgId,opt={}){
+  const im=IMG[imgId];
+  return `<div class="tools">
+    <button class="btn ghost small" onclick="vz(this)">拡大</button>
+    <button class="btn ghost small" onclick="vi(this)">白黒反転</button>
+    明るさ<input type="range" min="50" max="160" value="100" oninput="vf(this)" data-k="b">
+    コントラスト<input type="range" min="50" max="220" value="100" oninput="vf(this)" data-k="c">
+  </div>
+  <div class="viewer"><div class="stage"><img src="${im.src}" alt="" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div></div>
+  <div class="credit">画像：${esc(im.by)} / ${esc(im.lic)}${im.url&&im.url.includes("wikimedia")?" / Wikimedia Commons":""}${im.local?" ★非公開利用のみ":""}</div>`;
+}
+function vroot(el){return el.closest('.card')}
+function vz(btn){const st=vroot(btn).querySelector('.stage');const z=st.dataset.z==='2'?'1':'2';st.dataset.z=z;st.style.width=z==='2'?'200%':'100%';btn.textContent=z==='2'?'等倍':'拡大'}
+function vi(btn){const im=vroot(btn).querySelector('.viewer img');im.dataset.inv=im.dataset.inv==='1'?'0':'1';applyF(im)}
+function vf(r){const im=vroot(r).querySelector('.viewer img');im.dataset[r.dataset.k]=r.value;applyF(im)}
+function applyF(im){im.style.filter=`brightness(${(im.dataset.b||100)/100}) contrast(${(im.dataset.c||100)/100}) ${im.dataset.inv==='1'?'invert(1)':''}`}
+function svgOf(card){return card.querySelector('.viewer svg')}
+function drawRegions(svg,regions){regions.forEach(r=>{svg.insertAdjacentHTML('beforeend',`<rect class="region anim" x="${r[0]}" y="${r[1]}" width="${r[2]-r[0]}" height="${r[3]-r[1]}"/>`)})}
+function hit(regions,x,y,tol=2){return regions.some(r=>x>=r[0]-tol&&x<=r[2]+tol&&y>=r[1]-tol&&y<=r[3]+tol)}
+function bindTap(card,cb){const img=card.querySelector('.viewer img');img.addEventListener('click',ev=>{const b=img.getBoundingClientRect();cb((ev.clientX-b.left)/b.width*100,(ev.clientY-b.top)/b.height*100)})}
+function allQuiz(){return STAGES.flatMap(s=>s.quiz)}
+function stageImgPool(s){return s.tap.concat((window.DRILL&&DRILL[s.id])||[])}
+function allTap(){return STAGES.flatMap(stageImgPool)}
+
+// ---------- ページ ----------
+const PAGES={};
+PAGES.home=()=>{
+  let map=`<table class="map"><tr><th>部位＼レベル</th>${LEVELS.map(l=>`<th>${lvTag(l.n)}</th>`).join('')}</tr>`;
+  REGIONS.forEach(r=>{map+=`<tr><th>${r}</th>`;LEVELS.forEach(l=>{const idx=STAGES.findIndex(s=>s.region===r&&s.levels.includes(l.n));map+=idx>=0?`<td class="on" onclick="go('stage',${idx})">①</td>`:`<td class="off">－</td>`});map+='</tr>'});
+  map+='</table>';
+  const wrongN=Object.keys(DB.wrong).length;
+  $app.innerHTML=`
+  <div class="card"><h2>ステージ</h2>
+   ${STAGES.map((s,i)=>`<button class="mode" style="width:100%;margin-top:8px" onclick="go('stage',${i})"><b>${esc(s.title)}</b><span class="sc">4択 ${s.quiz.length}問・画像 ${stageImgPool(s).length}枚（うち正常 ${stageImgPool(s).filter(t=>t.normal).length}）・症例 ${s.cases.length}</span></button>`).join('')}
+   <button class="mode" style="width:100%;margin-top:8px" onclick="go('review')"><b>復習（全ステージ）</b><span class="sc">まちがえた問題 ${wrongN}問</span></button>
+   <button class="mode" style="width:100%;margin-top:8px" onclick="go('record')"><b>成績の記録</b><span class="sc">直近の挑戦</span></button>
+  </div>
+  <div class="card"><h2>レベルマップ</h2>
+   ${LEVELS.map(l=>`<div class="sub">${lvTag(l.n)}<b style="color:var(--text)">${l.name}</b>：${l.desc}</div>`).join('')}
+   <div style="overflow-x:auto;margin-top:10px">${map}</div>
+   <div class="sub" style="margin-top:6px">①＝いま遊べるステージ。ほかの部位は順に追加予定。</div></div>
+  <div class="card"><div class="warnbox">試作版です。問題と解説は作成者（技師）が確認してから使ってください。教育用で、実際の診療判断には使えません。</div>
+   <button class="btn ghost small" style="margin-top:8px" onclick="go('credits')">画像の出典・ライセンス</button></div>`;
+};
+PAGES.stage=(idx)=>{
+  if(idx!=null) CUR=STAGES[idx];
+  const sc=k=>{const b=DB.best[bestKey(k)];return b?`ベスト ${b.s}/${b.t}`:'未挑戦'};
+  const pool=stageImgPool(CUR); const mast=a=>`${a.filter(x=>boxOf(x.id)>=3).length}/${a.length}`;
+  const wrongHere=[...CUR.quiz,...pool].filter(x=>x.id in DB.wrong).length;
+  $app.innerHTML=`<div class="card"><h2>${esc(CUR.title)}</h2><div class="sub">${esc(CUR.lead)}</div>
+   <div class="grid" style="margin-top:10px">
+    <button class="mode" style="border-color:var(--accent)" onclick="drillImg()"><b>★ 反復ドリル（画像）</b><span class="sc">20枚・正常と異常が半々・苦手を多めに<br>画像 ${pool.length}枚／身についた ${mast(pool)}</span></button>
+    <button class="mode" style="border-color:var(--accent)" onclick="drillQuiz()"><b>★ 反復ドリル（4択）</b><span class="sc">20問・苦手を多めに<br>身についた ${mast(CUR.quiz)}</span></button>
+    <button class="mode" onclick="go('slides')"><b>図解スライド</b><span class="sc">${CUR.slides.length}枚・自分のペースで読む</span></button>
+    <button class="mode" onclick="go('quiz')"><b>4択クイズ</b><span class="sc">${CUR.quiz.length}問・${sc('quiz')}</span></button>
+    <button class="mode" onclick="go('tap')"><b>異常をタップ</b><span class="sc">${CUR.tap.length}枚・${sc('tap')}</span></button>
+    <button class="mode" onclick="go('cases')"><b>症例ストーリー</b><span class="sc">${CUR.cases.length}症例</span></button>
+    <button class="mode" onclick="stageReview()"><b>このステージの復習</b><span class="sc">まちがえた問題 ${wrongHere}問</span></button>
+   </div>
+   <button class="btn ghost small" style="margin-top:10px" onclick="go('home')">← ステージ一覧へ</button></div>`;
+};
+function stageReview(){
+  const qs=CUR.quiz.filter(q=>q.id in DB.wrong), ts=stageImgPool(CUR).filter(t=>t.id in DB.wrong);
+  if(qs.length) PAGES.quiz(shuffle(qs)); else if(ts.length) PAGES.tap(ts); else alert('このステージでまちがえた問題はありません。');
+}
+
+// --- 反復ドリル ---
+function drillImg(){
+  const pool=stageImgPool(CUR), ab=pool.filter(t=>!t.normal), no=pool.filter(t=>t.normal);
+  const nA=Math.min(10,ab.length), nN=Math.min(20-nA,no.length);
+  T={list:shuffle(pickWeighted(ab,nA).concat(pickWeighted(no,nN))),i:0,score:0,mode:'drill'}; tapShow();
+}
+function drillQuiz(){ Q={list:shuffle(pickWeighted(CUR.quiz,20)),i:0,score:0,mode:'drill'}; quizShow(); }
+// --- 4択 ---
+let Q={};
+PAGES.quiz=(list)=>{ Q={list:list||shuffle(CUR.quiz),i:0,score:0,mode:list?'review':'quiz'}; quizShow(); };
+function quizShow(){
+  const it=Q.list[Q.i];
+  if(!it){ const n=Q.list.filter(x=>!x._again).length; if(Q.mode!=='review')recordRun(Q.mode==='drill'?'ドリル4択':'quiz',Q.score,n); return endScreen(Q.score,n); }
+  const order=shuffle(it.c.map((c,i)=>i));
+  $app.innerHTML=`<div class="card"><div class="step">${({review:'復習',drill:'反復ドリル（4択）',quiz:'4択クイズ'})[Q.mode]} ${Q.i+1}/${Q.list.length}${it._again?'　もう一度':''}　習熟 ${'●'.repeat(boxOf(it.id))}${'○'.repeat(5-boxOf(it.id))}　${lvTag(it.lv)}</div>
+   <div class="progress"><div style="width:${Q.i/Q.list.length*100}%"></div></div>
+   <h3>${esc(it.q)}</h3>${it.img?viewerHTML(it.img):''}
+   <div class="choices">${order.map(i=>`<button data-i="${i}">${esc(it.c[i])}</button>`).join('')}</div><div id="fb"></div></div>`;
+  $app.querySelectorAll('.choices button').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.i, ok=i===it.a; if(ok&&!it._again)Q.score++; recordAnswer(it.id,ok); if(!ok&&Q.mode==='drill'&&!it._again) Q.list.splice(Math.min(Q.list.length,Q.i+4),0,Object.assign({},it,{_again:true}));
+    $app.querySelectorAll('.choices button').forEach(x=>{x.disabled=true;if(+x.dataset.i===it.a)x.classList.add('ok')}); if(!ok)b.classList.add('ng');
+    document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div><div class="exp">${esc(it.e)}</div><button class="btn" onclick="Q.i++;quizShow()">次へ</button>`;
+  });
+}
+function endScreen(s,t){
+  $app.innerHTML=`<div class="card"><h2>結果：${s} / ${t}</h2><div class="sub">${s===t?'満点です。':'まちがえた問題は「復習」に入りました。'}</div>
+  <button class="btn" onclick="go('stage')">ステージへ戻る</button><button class="btn ghost" onclick="go('home')">ステージ一覧へ</button></div>`;
+}
+
+// --- タップ ---
+let T={};
+PAGES.tap=(list)=>{ T={list:list||CUR.tap,i:0,score:0,mode:list?'review':'tap'}; tapShow(); };
+function tapShow(){
+  const it=T.list[T.i];
+  if(!it){ const n=T.list.filter(x=>!x._again).length; if(T.mode!=='review')recordRun(T.mode==='drill'?'ドリル画像':'tap',T.score,n); return endScreen(T.score,n); }
+  $app.innerHTML=`<div class="card"><div class="step">${T.mode==='drill'?'反復ドリル（画像）':'異常をタップ'} ${T.i+1}/${T.list.length}${it._again?'　もう一度':''}　習熟 ${'●'.repeat(boxOf(it.id))}${'○'.repeat(5-boxOf(it.id))}　${lvTag(it.lv)}</div>
+   <div class="progress"><div style="width:${T.i/T.list.length*100}%"></div></div>
+   <h3>${esc(it.prompt)}</h3>${viewerHTML(it.img)}
+   <button class="btn ghost" id="noAb">異常なし</button><div id="fb"></div></div>`;
+  const card=$app.querySelector('.card'); let done=false;
+  const finish=(ok,x,y)=>{ if(done)return; done=true; if(ok&&!it._again)T.score++; recordAnswer(it.id,ok); if(!ok&&T.mode==='drill'&&!it._again) T.list.splice(Math.min(T.list.length,T.i+4),0,Object.assign({},it,{_again:true}));
+    const svg=svgOf(card);
+    if(x!=null) svg.insertAdjacentHTML('beforeend',`<circle class="tapdot" cx="${x}" cy="${y}" r="1.2"/>`);
+    if(it.regions) drawRegions(svg,it.regions);
+    if(it.reveal) card.querySelector('.viewer img').src=IMG[it.reveal].src;
+    document.getElementById('noAb').disabled=true;
+    document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div>${it.regions?'<div class="sub">緑の枠＝正解の範囲（目安）'+(it.reveal?'。画像は注釈つきの版に切り替えました':'')+'</div>':''}<div class="exp">${esc(it.e)}</div><div class="credit">${esc(IMG[it.img].note)}</div><button class="btn" onclick="T.i++;tapShow()">次へ</button>`;
+  };
+  bindTap(card,(x,y)=>finish(!it.normal&&hit(it.regions,x,y),x,y));
+  document.getElementById('noAb').onclick=()=>finish(!!it.normal);
+}
+
+// --- 症例 ---
+PAGES.cases=()=>{
+  $app.innerHTML=`<div class="card"><h2>症例ストーリー</h2><div class="sub">主訴 → 撮影 → 読影 → 報告 の順に進みます。</div>
+  ${CUR.cases.map(c=>`<button class="mode" style="width:100%;margin-top:8px" onclick="caseStart('${c.id}')">${lvTag(c.lv)}<b style="display:inline">${esc(c.title)}</b></button>`).join('')}
+  <button class="btn ghost small" style="margin-top:10px" onclick="go('stage')">← ステージへ</button></div>`;
+};
+let C={};
+function caseStart(id){C={c:CUR.cases.find(x=>x.id===id),i:0,score:0,n:0};caseShow()}
+function caseShow(){
+  const st=C.c.steps[C.i];
+  if(!st){recordRun('症例'+C.c.id,C.score,C.n);return endScreen(C.score,C.n)}
+  const head=`<div class="step">${esc(C.c.title)}　${C.i+1}/${C.c.steps.length}</div><div class="progress"><div style="width:${C.i/C.c.steps.length*100}%"></div></div>`;
+  if(st.t==='info'){
+    $app.innerHTML=`<div class="card">${head}<div class="story">${esc(st.text)}</div>${st.vitals?`<div class="vitals">${esc(st.vitals)}</div>`:''}<button class="btn" onclick="C.i++;caseShow()">撮影へ進む</button></div>`;
+  } else if(st.t==='mcq'){
+    const order=shuffle(st.c.map((c,i)=>i));
+    $app.innerHTML=`<div class="card">${head}<h3>${esc(st.q)}</h3><div class="choices">${order.map(i=>`<button data-i="${i}">${esc(st.c[i])}</button>`).join('')}</div><div id="fb"></div></div>`;
+    $app.querySelectorAll('.choices button').forEach(b=>b.onclick=()=>{const ok=+b.dataset.i===st.a;C.n++;if(ok)C.score++;
+      $app.querySelectorAll('.choices button').forEach(x=>{x.disabled=true;if(+x.dataset.i===st.a)x.classList.add('ok')});if(!ok)b.classList.add('ng');
+      document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div><div class="exp">${esc(st.e)}</div><button class="btn" onclick="C.i++;caseShow()">次へ</button>`;});
+  } else if(st.t==='tap'){
+    $app.innerHTML=`<div class="card">${head}<h3>${esc(st.q)}</h3>${viewerHTML(st.img)}<div id="fb"></div></div>`;
+    const card=$app.querySelector('.card');let done=false;
+    bindTap(card,(x,y)=>{if(done)return;done=true;const ok=hit(st.regions,x,y);C.n++;if(ok)C.score++;const svg=svgOf(card);
+      svg.insertAdjacentHTML('beforeend',`<circle class="tapdot" cx="${x}" cy="${y}" r="1.2"/>`);drawRegions(svg,st.regions);
+      document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div><div class="exp">${esc(st.e)}</div><button class="btn" onclick="C.i++;caseShow()">次へ</button>`;});
+  }
+}
+
+// --- 図解スライド（自分のペースで読む。読み上げなし） ---
+let S={i:0};
+PAGES.slides=()=>{S.i=0;slideRender()};
+function slideRender(){
+  const sc=CUR.slides[S.i], n=CUR.slides.length;
+  $app.innerHTML=`<div class="card"><div class="step">図解スライド　${S.i+1}/${n}</div>
+   <div class="progress"><div style="width:${(S.i+1)/n*100}%"></div></div>
+   ${viewerHTML(sc.img)}
+   <div class="subtitle">${esc(sc.text)}</div>
+   <div style="margin-top:8px">
+    <button class="btn ghost" ${S.i===0?'disabled':''} onclick="slideMove(-1)">◀ 前</button>
+    <button class="btn" onclick="${S.i===n-1?"go('stage')":'slideMove(1)'}">${S.i===n-1?'おわり（ステージへ）':'次 ▶'}</button>
+    <button class="btn ghost small" onclick="slideShapes()">図をもう一度</button>
+    <button class="btn ghost small" onclick="slideClear()">図を消す</button>
+   </div>
+   <div class="sub">画像をスワイプ・拡大しても読めます。キーボードの ← → でも移動できます。</div></div>`;
+  slideShapes();
+}
+function slideMove(d){S.i=Math.max(0,Math.min(CUR.slides.length-1,S.i+d));slideRender()}
+function slideClear(){svgOf($app.querySelector('.card')).innerHTML=''}
+function slideShapes(){
+  const svg=svgOf($app.querySelector('.card')); svg.innerHTML='';
+  CUR.slides[S.i].shapes.forEach((s,k)=>{const delay=`style="animation-delay:${0.2+k*0.5}s"`;
+    if(s.t==='e') svg.insertAdjacentHTML('beforeend',`<ellipse class="mark anim" ${delay} cx="${s.x}" cy="${s.y}" rx="${s.rx}" ry="${s.ry}"/>`);
+    if(s.t==='l'||s.t==='p') svg.insertAdjacentHTML('beforeend',`<polyline class="mark draw" ${delay} points="${s.pts.map(p=>p.join(',')).join(' ')}"/>`);
+    if(s.t==='txt') svg.insertAdjacentHTML('beforeend',`<text class="lbl anim" ${delay} x="${s.x}" y="${s.y}">${esc(s.s)}</text>`);
+  });
+}
+document.addEventListener('keydown',e=>{ if(!document.querySelector('.subtitle'))return; if(e.key==='ArrowRight'&&S.i<CUR.slides.length-1)slideMove(1); if(e.key==='ArrowLeft'&&S.i>0)slideMove(-1); });
+
+// --- 復習（全ステージ） ---
+PAGES.review=()=>{
+  const qs=allQuiz().filter(q=>q.id in DB.wrong), ts=allTap().filter(t=>t.id in DB.wrong);
+  if(!qs.length&&!ts.length){$app.innerHTML=`<div class="card"><h2>復習</h2><div class="sub">まちがえた問題はありません。</div><button class="btn" onclick="go('home')">ステージ一覧へ</button></div>`;return}
+  $app.innerHTML=`<div class="card"><h2>復習（全ステージ）</h2><div class="sub">正解すると復習リストから消えます。</div>
+   <button class="btn" ${qs.length?'':'disabled'} onclick="PAGES.quiz(shuffle(allQuiz().filter(q=>q.id in DB.wrong)))">4択の復習（${qs.length}問）</button>
+   <button class="btn" ${ts.length?'':'disabled'} onclick="PAGES.tap(allTap().filter(t=>t.id in DB.wrong).slice(0,30))">タップの復習（${ts.length}枚）</button></div>`;
+};
+// --- 記録 ---
+PAGES.record=()=>{
+  $app.innerHTML=`<div class="card"><h2>成績の記録</h2><div class="sub">この端末のブラウザに保存されています（PCとスマホで別々）。</div>
+   ${DB.log.length?`<table class="map" style="margin-top:8px"><tr><th>日時</th><th>内容</th><th>点</th></tr>${DB.log.map(l=>`<tr><td>${l.d}</td><td>${esc(l.mode)}</td><td>${l.score}/${l.total}</td></tr>`).join('')}</table>`:'<div class="sub" style="margin-top:8px">まだ記録がありません。</div>'}
+   <button class="btn ghost small" style="margin-top:10px" onclick="if(confirm('記録をすべて消しますか？')){DB={best:{},wrong:{},log:[]};save();go('record')}">記録を消す</button></div>`;
+};
+// --- 出典 ---
+PAGES.credits=()=>{
+  $app.innerHTML=`<div class="card"><h2>画像の出典・ライセンス</h2><div class="sub">画像は Wikimedia Commons の自由ライセンス画像、FracAtlas（CC BY 4.0）、NIH ChestX-ray14（NIH Clinical Center・利用制限なし、出典表示）${Object.values(IMG).some(v=>v.local)?'、Montgomery County CXR Set（NLM・非公開利用のみ）':''}です（縮小して使用。黄色・緑の図形はアプリが上から重ねて描いており、画像そのものは改変していません）。</div>
+  ${Object.entries(IMG).map(([k,v])=>`<div class="story"><b>${esc(v.title)}</b>\n作者：${esc(v.by)}　ライセンス：${esc(v.lic)}\n<a href="${v.url}" target="_blank" rel="noopener">出典ページ</a>\n${esc(v.note)}</div>`).join('')}</div>`;
+};
+
+go('home');
+
+</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js')}</script>
+</body>
+</html>
