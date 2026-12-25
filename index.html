@@ -66,14 +66,17 @@ a{color:var(--accent)}
 </style>
 </head>
 <body>
-<header><h1>一般撮影 読影道場 <span class="badge">試作版 v0.7</span></h1><button onclick="go('home')">ホーム</button></header>
+<header><h1>一般撮影 読影道場 <span class="badge">試作版 v0.8</span></h1><button onclick="go('home')">ホーム</button></header>
 <main id="app"></main>
 <script src="data/images.js"></script>
+<script src="data/exclude.js"></script>
 <script src="data/chest1.js"></script>
 <script src="data/chest1-more.js"></script>
 <script src="data/chest1-nih.js"></script>
 <script src="data/chest2-nih.js"></script>
 <script src="data/chest2.js"></script>
+<script src="data/chest3-nih.js"></script>
+<script src="data/chest3.js"></script>
 <script src="data/pelvis1.js"></script>
 <script src="data/pelvis1-more.js"></script>
 <script src="data/pelvis1-fa.js"></script>
@@ -104,9 +107,11 @@ a{color:var(--accent)}
 <script src="data/ped2.js"></script>
 <script src="data/port2-nih.js"></script>
 <script src="data/port2.js"></script>
+<script src="data/stage2-more.js"></script>
 <script>
 /* ============================================================
-   一般撮影 読影道場 試作版 v0.7 (2026-12-25)
+   一般撮影 読影道場 試作版 v0.8 (2026-12-25)
+   v0.8：ラベル誤りの除外（exclude.js）、進み具合の画面、②の症例・スライド追加、胸部③。
    v0.7：各部位の②（骨盤・上肢・下肢・腹部・脊椎・頭部顔面・小児・ポータブル）。
    v0.6：頭部・顔面①・小児①（GRAZPEDWRI-DX・Kermany）・ポータブル①。2択（あり／なし）の画像ドリル。
    v0.5：上肢①・下肢①・腹部①・脊椎①（FracAtlasの骨折と正常＋典型的な骨折の画像4択）。
@@ -166,7 +171,7 @@ function drawRegions(svg,regions){regions.forEach(r=>{svg.insertAdjacentHTML('be
 function hit(regions,x,y,tol=2){return regions.some(r=>x>=r[0]-tol&&x<=r[2]+tol&&y>=r[1]-tol&&y<=r[3]+tol)}
 function bindTap(card,cb){const img=card.querySelector('.viewer img');img.addEventListener('click',ev=>{const b=img.getBoundingClientRect();cb((ev.clientX-b.left)/b.width*100,(ev.clientY-b.top)/b.height*100)})}
 function allQuiz(){return STAGES.flatMap(s=>s.quiz.concat((window.AUTOQUIZ&&AUTOQUIZ[s.id])||[]))}
-function stageImgPool(s){return s.tap.concat((window.DRILL&&DRILL[s.id])||[])}
+function stageImgPool(s){return s.tap.concat((window.DRILL&&DRILL[s.id])||[]).filter(t=>!(window.EXCLUDE&&EXCLUDE[t.id]))}
 function allTap(){return STAGES.flatMap(stageImgPool)}
 
 // ---------- ページ ----------
@@ -180,6 +185,7 @@ PAGES.home=()=>{
   <div class="card"><h2>ステージ</h2>
    ${STAGES.map((s,i)=>`<button class="mode" style="width:100%;margin-top:8px" onclick="go('stage',${i})"><b>${esc(s.title)}</b><span class="sc">4択 ${quizPool(s).length}問・画像 ${stageImgPool(s).length}枚（うち正常 ${stageImgPool(s).filter(t=>t.normal).length}）・症例 ${s.cases.length}</span></button>`).join('')}
    <button class="mode" style="width:100%;margin-top:8px" onclick="go('review')"><b>復習（全ステージ）</b><span class="sc">まちがえた問題 ${wrongN}問</span></button>
+   <button class="mode" style="width:100%;margin-top:8px;border-color:var(--accent)" onclick="go('progress')"><b>進み具合（部位×レベル）</b><span class="sc">身についた問題の割合を表で見る</span></button>
    <button class="mode" style="width:100%;margin-top:8px" onclick="go('record')"><b>成績の記録</b><span class="sc">直近の挑戦</span></button>
   </div>
   <div class="card"><h2>レベルマップ</h2>
@@ -351,6 +357,24 @@ PAGES.review=()=>{
    <button class="btn" ${qs.length?'':'disabled'} onclick="PAGES.quiz(shuffle(allQuiz().filter(q=>q.id in DB.wrong)))">4択の復習（${qs.length}問）</button>
    <button class="btn" ${ts.length?'':'disabled'} onclick="PAGES.tap(allTap().filter(t=>t.id in DB.wrong).slice(0,30))">タップの復習（${ts.length}枚）</button></div>`;
 };
+// --- 進み具合（部位×レベル） ---
+PAGES.progress=()=>{
+  const cell={}, byId={};
+  STAGES.forEach(st=>{ quizPool(st).concat(stageImgPool(st)).forEach(it=>{ if(byId[it.id])return; byId[it.id]={it,st}; const k=st.region+'|'+(it.lv||3); const c=cell[k]=cell[k]||{n:0,m:0,t:0}; c.n++; if(boxOf(it.id)>=3)c.m++; if((DB.box&&it.id in DB.box)||it.id in DB.wrong)c.t++; }); });
+  const tot=Object.values(cell).reduce((a,c)=>({n:a.n+c.n,m:a.m+c.m,t:a.t+c.t}),{n:0,m:0,t:0});
+  const color=r=>r<=0?'#1b2740':`rgba(56,189,248,${0.18+0.72*r})`;
+  let tb=`<table class="map"><tr><th>部位＼レベル</th>${LEVELS.map(l=>`<th>${lvTag(l.n)}</th>`).join('')}<th>計</th></tr>`;
+  REGIONS.forEach(r=>{ let rn=0,rm=0; tb+=`<tr><th>${r}</th>`; LEVELS.forEach(l=>{ const c=cell[r+'|'+l.n]; if(!c){tb+='<td class="off">－</td>';return} rn+=c.n; rm+=c.m; const ratio=c.m/c.n; tb+=`<td style="background:${color(ratio)};color:#fff" title="挑戦 ${c.t}">${c.m}/${c.n}</td>`; }); tb+=`<td>${rn?Math.round(rm/rn*100)+'%':'－'}</td></tr>`; });
+  tb+='</table>';
+  const weak=Object.entries(DB.wrong).filter(([id])=>byId[id]).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  $app.innerHTML=`<div class="card"><h2>進み具合（部位×レベル）</h2>
+   <div class="sub">各マス＝身についた問題（習熟●3つ以上）／全問題。色が濃いほど身についています。マスに指を置く（PCはマウス）と挑戦した数が出ます。</div>
+   <div style="margin:8px 0;font-size:14px">全体：身についた <b>${tot.m}</b> ／ ${tot.n}問（${tot.n?Math.round(tot.m/tot.n*100):0}%）・挑戦した ${tot.t}問</div>
+   <div style="overflow-x:auto">${tb}</div></div>
+   <div class="card"><h3>まちがえた回数が多い問題</h3>
+   ${weak.length?weak.map(([id,n])=>{const {it,st}=byId[id];return `<div class="sub" style="margin:4px 0">${lvTag(it.lv||3)}${esc(st.title.split(' ')[0])}：${esc((it.q||it.prompt||'').slice(0,40))}…（${n}回）</div>`}).join('')+`<button class="btn small" style="margin-top:6px" onclick="go('review')">まとめて復習する</button>`:'<div class="sub">まだありません。</div>'}
+   <button class="btn ghost small" style="margin-top:10px" onclick="go('home')">← ステージ一覧へ</button></div>`;
+};
 // --- 記録 ---
 PAGES.record=()=>{
   $app.innerHTML=`<div class="card"><h2>成績の記録</h2><div class="sub">この端末のブラウザに保存されています（PCとスマホで別々）。</div>
@@ -359,7 +383,7 @@ PAGES.record=()=>{
 };
 // --- 出典 ---
 PAGES.credits=()=>{
-  $app.innerHTML=`<div class="card"><h2>画像の出典・ライセンス</h2><div class="sub">画像は Wikimedia Commons の自由ライセンス画像、FracAtlas（CC BY 4.0）、NIH ChestX-ray14（NIH Clinical Center・利用制限なし、出典表示）${Object.values(IMG).some(v=>v.local)?'、Montgomery County CXR Set（NLM・非公開利用のみ）':''}です（縮小して使用。黄色・緑の図形はアプリが上から重ねて描いており、画像そのものは改変していません）。</div>
+  $app.innerHTML=`<div class="card"><h2>画像の出典・ライセンス</h2><div class="sub">画像は Wikimedia Commons の自由ライセンス画像、FracAtlas（CC BY 4.0）、GRAZPEDWRI-DX（CC BY-SA 4.0）、Kermany ほか小児胸部（CC BY 4.0）、NIH ChestX-ray14（NIH Clinical Center・利用制限なし、出典表示）${Object.values(IMG).some(v=>v.local)?'、Montgomery County CXR Set（NLM・非公開利用のみ）':''}です（変更点：画像は縮小し、一部はJPEGに変換して使用。黄色・緑の図形はアプリが上から重ねて描いており、画像そのものには描き込んでいません。CC BY-SA の画像は、縮小した版も同じ CC BY-SA で扱います）。</div>
   ${Object.entries(IMG).map(([k,v])=>`<div class="story"><b>${esc(v.title)}</b>\n作者：${esc(v.by)}　ライセンス：${esc(v.lic)}\n<a href="${v.url}" target="_blank" rel="noopener">出典ページ</a>\n${esc(v.note)}</div>`).join('')}</div>`;
 };
 
