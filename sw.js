@@ -1,5 +1,6 @@
-const C='xray-dojo-b6fa3c82';
+const C='xray-dojo-0b7aff08';
 const FILES=["./", "data/abd1.js", "data/abd2.js", "data/chest1-more.js", "data/chest1-nih.js", "data/chest1.js", "data/chest2-nih.js", "data/chest2.js", "data/head1.js", "data/head2.js", "data/images.js", "data/lower1-fa.js", "data/lower1-more.js", "data/lower1.js", "data/lower2-fa.js", "data/lower2.js", "data/ped1-graz.js", "data/ped1-kermany.js", "data/ped1.js", "data/ped2-graz.js", "data/ped2-kermany.js", "data/ped2.js", "data/pelvis1-fa.js", "data/pelvis1-more.js", "data/pelvis1.js", "data/pelvis2-fa.js", "data/pelvis2.js", "data/port1-nih.js", "data/port1.js", "data/port2-nih.js", "data/port2.js", "data/spine1.js", "data/spine2.js", "data/upper1-fa.js", "data/upper1.js", "data/upper2-fa.js", "data/upper2.js", "icon-180.png", "icon-512.png", "index.html", "manifest.json"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim()});
-self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(e.request,cp));return res})))});
+const IC='xray-dojo-img';  // 画像は版が変わっても消さない別の箱に保存（まとめて保存ボタンと共通）
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==IC).map(k=>caches.delete(k)))));self.clients.claim()});
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.pathname.endsWith('/images.json'))return;const box=u.pathname.includes('/images/')?IC:C;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request).then(res=>{if(res.ok){const cp=res.clone();caches.open(box).then(c=>c.put(e.request,cp))}return res})))});

@@ -187,7 +187,7 @@ PAGES.home=()=>{
    <div style="overflow-x:auto;margin-top:10px">${map}</div>
    <div class="sub" style="margin-top:6px">①＝いま遊べるステージ。ほかの部位は順に追加予定。</div></div>
   <div class="card"><div class="warnbox">試作版です。問題と解説は作成者（技師）が確認してから使ってください。教育用で、実際の診療判断には使えません。</div>
-   <button class="btn ghost small" style="margin-top:8px" onclick="go('credits')">画像の出典・ライセンス</button></div>`;
+   <button class="btn ghost small" style="margin-top:8px" onclick="go('credits')">画像の出典・ライセンス</button>${saveAllBox()}</div>`;
 };
 PAGES.stage=(idx)=>{
   if(idx!=null) CUR=STAGES[idx];
@@ -211,6 +211,22 @@ function stageReview(){
   if(qs.length) PAGES.quiz(shuffle(qs)); else if(ts.length) PAGES.tap(ts); else alert('このステージでまちがえた問題はありません。');
 }
 
+// --- 画像のファイル名（気になる画像を伝えるため）・ラベルの注意 ---
+const LABEL_CAUTION=/images\/(ped2?-cx-[an]|nih5|nih6)\//;
+function fileTag(k){const im=IMG[k]; if(!im)return ''; return `<div class="credit" style="opacity:.75">ファイル：${esc(im.src.replace(/^images\//,''))}</div>`;}
+// --- 画像をまとめて保存（公開版のみ。images.json があるときだけボタンを出す） ---
+async function saveAllImages(btn){
+  let list; try{ list=await (await fetch('images.json',{cache:'no-store'})).json(); }catch(e){ alert('この版では使えません（公開版のみ）。'); return; }
+  if(!confirm(`画像 ${list.files.length}枚（約${Math.round(list.bytes/1e6)}MB）を端末に保存します。Wi-Fiのときに実行してください。`)) return;
+  const c=await caches.open('xray-dojo-img'); let done=0, ng=0, i=0;
+  const todo=[];
+  for(const f of list.files){ if(!(await c.match(f))) todo.push(f); else done++; }
+  const total=list.files.length, show=()=>btn.textContent=`保存中… ${done}/${total}${ng?`（失敗 ${ng}）`:''}`; show();
+  async function worker(){ while(i<todo.length){ const f=todo[i++]; try{ const r=await fetch(f); if(r.ok){ await c.put(f,r); done++; } else ng++; }catch(e){ ng++; } show(); } }
+  await Promise.all([1,2,3,4,5,6].map(worker));
+  btn.textContent=ng?`保存しました（${done}/${total}、失敗 ${ng}枚はもう一度押すと再試行）`:`すべて保存しました（${total}枚）。電波がなくても見られます`;
+}
+function saveAllBox(){ return ('caches' in window && location.protocol==='https:')?`<button class="btn ghost small" style="margin-top:8px" onclick="saveAllImages(this)">画像をまとめて保存（Wi-Fiのときに）</button><div class="sub">保存しなくても、一度表示した画像は電波がなくても見られます。</div>`:''; }
 // --- 反復ドリル ---
 function drillImg(){
   const pool=stageImgPool(CUR), ab=pool.filter(t=>!t.normal), no=pool.filter(t=>t.normal);
@@ -235,7 +251,7 @@ function quizShow(){
     if(it.reveal){const im=$app.querySelector('.viewer img'); if(im) im.src=IMG[it.reveal].src;}
     const i=+b.dataset.i, ok=i===it.a; if(ok&&!it._again)Q.score++; recordAnswer(it.id,ok); if(!ok&&Q.mode==='drill'&&!it._again) Q.list.splice(Math.min(Q.list.length,Q.i+4),0,Object.assign({},it,{_again:true}));
     $app.querySelectorAll('.choices button').forEach(x=>{x.disabled=true;if(+x.dataset.i===it.a)x.classList.add('ok')}); if(!ok)b.classList.add('ng');
-    document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div><div class="exp">${esc(it.e)}</div><button class="btn" onclick="Q.i++;quizShow()">次へ</button>`;
+    document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div><div class="exp">${esc(it.e)}</div>${it.img?fileTag(it.img):''}<button class="btn" onclick="Q.i++;quizShow()">次へ</button>`;
   });
 }
 function endScreen(s,t){
@@ -252,7 +268,7 @@ function tapShow(){
   $app.innerHTML=`<div class="card"><div class="step">${T.mode==='drill'?'反復ドリル（画像）':'異常をタップ'} ${T.i+1}/${T.list.length}${it._again?'　もう一度':''}　習熟 ${'●'.repeat(boxOf(it.id))}${'○'.repeat(5-boxOf(it.id))}　${lvTag(it.lv)}</div>
    <div class="progress"><div style="width:${T.i/T.list.length*100}%"></div></div>
    <h3>${esc(it.prompt)}</h3>${viewerHTML(it.img)}
-   ${it.binary?'<button class="btn" id="yesAb">異常あり</button>':''}<button class="btn ghost" id="noAb">異常なし</button>${it.binary?'<div class="sub">この画像には位置の注釈がないので、あり／なしで答えます。</div>':''}<div id="fb"></div></div>`;
+   ${it.binary?'<button class="btn" id="yesAb">異常あり</button>':''}<button class="btn ghost" id="noAb">異常なし</button>${it.binary?'<div class="sub">この画像には位置の注釈がないので、あり／なしで答えます。'+(LABEL_CAUTION.test(IMG[it.img].src)?'<br>※ラベルはデータセットのもので、誤りを含むことがあります。':'')+'</div>':''}<div id="fb"></div></div>`;
   const card=$app.querySelector('.card'); let done=false;
   const finish=(ok,x,y)=>{ if(done)return; done=true; if(ok&&!it._again)T.score++; recordAnswer(it.id,ok); if(!ok&&T.mode==='drill'&&!it._again) T.list.splice(Math.min(T.list.length,T.i+4),0,Object.assign({},it,{_again:true}));
     const svg=svgOf(card);
@@ -260,7 +276,7 @@ function tapShow(){
     if(it.regions) drawRegions(svg,it.regions);
     if(it.reveal) card.querySelector('.viewer img').src=IMG[it.reveal].src;
     document.getElementById('noAb').disabled=true; const ya=document.getElementById('yesAb'); if(ya) ya.disabled=true;
-    document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div>${it.regions?'<div class="sub">緑の枠＝正解の範囲（目安）'+(it.reveal?'。画像は注釈つきの版に切り替えました':'')+'</div>':''}<div class="exp">${esc(it.e)}</div><div class="credit">${esc(IMG[it.img].note)}</div><button class="btn" onclick="T.i++;tapShow()">次へ</button>`;
+    document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div>${it.regions?'<div class="sub">緑の枠＝正解の範囲（目安）'+(it.reveal?'。画像は注釈つきの版に切り替えました':'')+'</div>':''}<div class="exp">${esc(it.e)}</div><div class="credit">${esc(IMG[it.img].note)}</div>${fileTag(it.img)}<button class="btn" onclick="T.i++;tapShow()">次へ</button>`;
   };
   if(!it.binary) bindTap(card,(x,y)=>finish(!it.normal&&hit(it.regions,x,y),x,y));
   else document.getElementById('yesAb').onclick=()=>finish(!it.normal);
