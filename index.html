@@ -66,18 +66,51 @@ a{color:var(--accent)}
 </style>
 </head>
 <body>
-<header><h1>一般撮影 読影道場 <span class="badge">試作版 v0.3</span></h1><button onclick="go('home')">ホーム</button></header>
+<header><h1>一般撮影 読影道場 <span class="badge">試作版 v0.7</span></h1><button onclick="go('home')">ホーム</button></header>
 <main id="app"></main>
 <script src="data/images.js"></script>
 <script src="data/chest1.js"></script>
 <script src="data/chest1-more.js"></script>
+<script src="data/chest1-nih.js"></script>
+<script src="data/chest2-nih.js"></script>
+<script src="data/chest2.js"></script>
 <script src="data/pelvis1.js"></script>
 <script src="data/pelvis1-more.js"></script>
 <script src="data/pelvis1-fa.js"></script>
-<script src="data/chest1-nih.js"></script>
+<script src="data/upper1-fa.js"></script>
+<script src="data/upper1.js"></script>
+<script src="data/lower1-fa.js"></script>
+<script src="data/lower1.js"></script>
+<script src="data/lower1-more.js"></script>
+<script src="data/abd1.js"></script>
+<script src="data/spine1.js"></script>
+<script src="data/head1.js"></script>
+<script src="data/ped1-graz.js"></script>
+<script src="data/ped1-kermany.js"></script>
+<script src="data/ped1.js"></script>
+<script src="data/port1-nih.js"></script>
+<script src="data/port1.js"></script>
+<script src="data/pelvis2-fa.js"></script>
+<script src="data/pelvis2.js"></script>
+<script src="data/upper2-fa.js"></script>
+<script src="data/upper2.js"></script>
+<script src="data/lower2-fa.js"></script>
+<script src="data/lower2.js"></script>
+<script src="data/abd2.js"></script>
+<script src="data/spine2.js"></script>
+<script src="data/head2.js"></script>
+<script src="data/ped2-graz.js"></script>
+<script src="data/ped2-kermany.js"></script>
+<script src="data/ped2.js"></script>
+<script src="data/port2-nih.js"></script>
+<script src="data/port2.js"></script>
 <script>
 /* ============================================================
-   一般撮影 読影道場 試作版 v0.3 (2026-12-25)
+   一般撮影 読影道場 試作版 v0.7 (2026-12-25)
+   v0.7：各部位の②（骨盤・上肢・下肢・腹部・脊椎・頭部顔面・小児・ポータブル）。
+   v0.6：頭部・顔面①・小児①（GRAZPEDWRI-DX・Kermany）・ポータブル①。2択（あり／なし）の画像ドリル。
+   v0.5：上肢①・下肢①・腹部①・脊椎①（FracAtlasの骨折と正常＋典型的な骨折の画像4択）。
+   v0.4：胸部②（NIHの所見つき画像・ライン/チューブ判定）。4択に枠表示と答えの後の注釈画像。
    v0.3：反復ドリル（画像・4択、正常と異常が半々、苦手を多めに）と正常画像を追加。
    v0.2：解説動画の読み上げをやめ「図解スライド」（自分のペースで読む）に変更。
          ステージを data/*.js に分け、骨盤・股関節①を追加。
@@ -91,6 +124,7 @@ const LEVELS = [
   {n:5,name:"医師への助言",desc:"鑑別・合併症・追加撮影やCTを根拠つきで提案できる"}
 ];
 const REGIONS = ["胸部","腹部","骨盤・股関節","脊椎","上肢","下肢","頭部・顔面","小児","ポータブル"];
+STAGES.sort((x,y)=>REGIONS.indexOf(x.region)-REGIONS.indexOf(y.region) || x.id.localeCompare(y.id));
 
 // ---------- 保存 ----------
 const SKEY="xraydojo.v1";
@@ -131,7 +165,7 @@ function svgOf(card){return card.querySelector('.viewer svg')}
 function drawRegions(svg,regions){regions.forEach(r=>{svg.insertAdjacentHTML('beforeend',`<rect class="region anim" x="${r[0]}" y="${r[1]}" width="${r[2]-r[0]}" height="${r[3]-r[1]}"/>`)})}
 function hit(regions,x,y,tol=2){return regions.some(r=>x>=r[0]-tol&&x<=r[2]+tol&&y>=r[1]-tol&&y<=r[3]+tol)}
 function bindTap(card,cb){const img=card.querySelector('.viewer img');img.addEventListener('click',ev=>{const b=img.getBoundingClientRect();cb((ev.clientX-b.left)/b.width*100,(ev.clientY-b.top)/b.height*100)})}
-function allQuiz(){return STAGES.flatMap(s=>s.quiz)}
+function allQuiz(){return STAGES.flatMap(s=>s.quiz.concat((window.AUTOQUIZ&&AUTOQUIZ[s.id])||[]))}
 function stageImgPool(s){return s.tap.concat((window.DRILL&&DRILL[s.id])||[])}
 function allTap(){return STAGES.flatMap(stageImgPool)}
 
@@ -139,12 +173,12 @@ function allTap(){return STAGES.flatMap(stageImgPool)}
 const PAGES={};
 PAGES.home=()=>{
   let map=`<table class="map"><tr><th>部位＼レベル</th>${LEVELS.map(l=>`<th>${lvTag(l.n)}</th>`).join('')}</tr>`;
-  REGIONS.forEach(r=>{map+=`<tr><th>${r}</th>`;LEVELS.forEach(l=>{const idx=STAGES.findIndex(s=>s.region===r&&s.levels.includes(l.n));map+=idx>=0?`<td class="on" onclick="go('stage',${idx})">①</td>`:`<td class="off">－</td>`});map+='</tr>'});
+  REGIONS.forEach(r=>{map+=`<tr><th>${r}</th>`;LEVELS.forEach(l=>{const ix=STAGES.map((s,i)=>[s,i]).filter(([s])=>s.region===r&&s.levels.includes(l.n));map+=ix.length?`<td class="on">${ix.map(([s,i],k)=>`<span style="cursor:pointer;padding:0 3px" onclick="go('stage',${i})">${'①②③④⑤'[k]}</span>`).join('')}</td>`:`<td class="off">－</td>`});map+='</tr>'});
   map+='</table>';
   const wrongN=Object.keys(DB.wrong).length;
   $app.innerHTML=`
   <div class="card"><h2>ステージ</h2>
-   ${STAGES.map((s,i)=>`<button class="mode" style="width:100%;margin-top:8px" onclick="go('stage',${i})"><b>${esc(s.title)}</b><span class="sc">4択 ${s.quiz.length}問・画像 ${stageImgPool(s).length}枚（うち正常 ${stageImgPool(s).filter(t=>t.normal).length}）・症例 ${s.cases.length}</span></button>`).join('')}
+   ${STAGES.map((s,i)=>`<button class="mode" style="width:100%;margin-top:8px" onclick="go('stage',${i})"><b>${esc(s.title)}</b><span class="sc">4択 ${quizPool(s).length}問・画像 ${stageImgPool(s).length}枚（うち正常 ${stageImgPool(s).filter(t=>t.normal).length}）・症例 ${s.cases.length}</span></button>`).join('')}
    <button class="mode" style="width:100%;margin-top:8px" onclick="go('review')"><b>復習（全ステージ）</b><span class="sc">まちがえた問題 ${wrongN}問</span></button>
    <button class="mode" style="width:100%;margin-top:8px" onclick="go('record')"><b>成績の記録</b><span class="sc">直近の挑戦</span></button>
   </div>
@@ -159,21 +193,21 @@ PAGES.stage=(idx)=>{
   if(idx!=null) CUR=STAGES[idx];
   const sc=k=>{const b=DB.best[bestKey(k)];return b?`ベスト ${b.s}/${b.t}`:'未挑戦'};
   const pool=stageImgPool(CUR); const mast=a=>`${a.filter(x=>boxOf(x.id)>=3).length}/${a.length}`;
-  const wrongHere=[...CUR.quiz,...pool].filter(x=>x.id in DB.wrong).length;
+  const wrongHere=[...quizPool(CUR),...pool].filter(x=>x.id in DB.wrong).length;
   $app.innerHTML=`<div class="card"><h2>${esc(CUR.title)}</h2><div class="sub">${esc(CUR.lead)}</div>
    <div class="grid" style="margin-top:10px">
-    <button class="mode" style="border-color:var(--accent)" onclick="drillImg()"><b>★ 反復ドリル（画像）</b><span class="sc">20枚・正常と異常が半々・苦手を多めに<br>画像 ${pool.length}枚／身についた ${mast(pool)}</span></button>
-    <button class="mode" style="border-color:var(--accent)" onclick="drillQuiz()"><b>★ 反復ドリル（4択）</b><span class="sc">20問・苦手を多めに<br>身についた ${mast(CUR.quiz)}</span></button>
-    <button class="mode" onclick="go('slides')"><b>図解スライド</b><span class="sc">${CUR.slides.length}枚・自分のペースで読む</span></button>
+    <button class="mode" style="border-color:var(--accent)" ${pool.length?'':'disabled style="opacity:.4"'} onclick="drillImg()"><b>★ 反復ドリル（画像）</b><span class="sc">20枚・正常と異常が半々・苦手を多めに<br>画像 ${pool.length}枚／身についた ${mast(pool)}</span></button>
+    <button class="mode" style="border-color:var(--accent)" onclick="drillQuiz()"><b>★ 反復ドリル（4択）</b><span class="sc">20問・苦手を多めに<br>問題 ${quizPool(CUR).length}問／身についた ${mast(quizPool(CUR))}</span></button>
+    <button class="mode" ${CUR.slides.length?'':'disabled style="opacity:.4"'} onclick="go('slides')"><b>図解スライド</b><span class="sc">${CUR.slides.length}枚・自分のペースで読む</span></button>
     <button class="mode" onclick="go('quiz')"><b>4択クイズ</b><span class="sc">${CUR.quiz.length}問・${sc('quiz')}</span></button>
-    <button class="mode" onclick="go('tap')"><b>異常をタップ</b><span class="sc">${CUR.tap.length}枚・${sc('tap')}</span></button>
+    <button class="mode" ${CUR.tap.length?'':'disabled style="opacity:.4"'} onclick="go('tap')"><b>異常をタップ</b><span class="sc">${CUR.tap.length}枚・${sc('tap')}</span></button>
     <button class="mode" onclick="go('cases')"><b>症例ストーリー</b><span class="sc">${CUR.cases.length}症例</span></button>
     <button class="mode" onclick="stageReview()"><b>このステージの復習</b><span class="sc">まちがえた問題 ${wrongHere}問</span></button>
    </div>
    <button class="btn ghost small" style="margin-top:10px" onclick="go('home')">← ステージ一覧へ</button></div>`;
 };
 function stageReview(){
-  const qs=CUR.quiz.filter(q=>q.id in DB.wrong), ts=stageImgPool(CUR).filter(t=>t.id in DB.wrong);
+  const qs=quizPool(CUR).filter(q=>q.id in DB.wrong), ts=stageImgPool(CUR).filter(t=>t.id in DB.wrong);
   if(qs.length) PAGES.quiz(shuffle(qs)); else if(ts.length) PAGES.tap(ts); else alert('このステージでまちがえた問題はありません。');
 }
 
@@ -183,7 +217,8 @@ function drillImg(){
   const nA=Math.min(10,ab.length), nN=Math.min(20-nA,no.length);
   T={list:shuffle(pickWeighted(ab,nA).concat(pickWeighted(no,nN))),i:0,score:0,mode:'drill'}; tapShow();
 }
-function drillQuiz(){ Q={list:shuffle(pickWeighted(CUR.quiz,20)),i:0,score:0,mode:'drill'}; quizShow(); }
+function quizPool(s){return s.quiz.concat((window.AUTOQUIZ&&AUTOQUIZ[s.id])||[])}
+function drillQuiz(){ Q={list:shuffle(pickWeighted(quizPool(CUR),20)),i:0,score:0,mode:'drill'}; quizShow(); }
 // --- 4択 ---
 let Q={};
 PAGES.quiz=(list)=>{ Q={list:list||shuffle(CUR.quiz),i:0,score:0,mode:list?'review':'quiz'}; quizShow(); };
@@ -195,7 +230,9 @@ function quizShow(){
    <div class="progress"><div style="width:${Q.i/Q.list.length*100}%"></div></div>
    <h3>${esc(it.q)}</h3>${it.img?viewerHTML(it.img):''}
    <div class="choices">${order.map(i=>`<button data-i="${i}">${esc(it.c[i])}</button>`).join('')}</div><div id="fb"></div></div>`;
+  if(it.boxes) drawRegions(svgOf($app.querySelector('.card')),it.boxes);
   $app.querySelectorAll('.choices button').forEach(b=>b.onclick=()=>{
+    if(it.reveal){const im=$app.querySelector('.viewer img'); if(im) im.src=IMG[it.reveal].src;}
     const i=+b.dataset.i, ok=i===it.a; if(ok&&!it._again)Q.score++; recordAnswer(it.id,ok); if(!ok&&Q.mode==='drill'&&!it._again) Q.list.splice(Math.min(Q.list.length,Q.i+4),0,Object.assign({},it,{_again:true}));
     $app.querySelectorAll('.choices button').forEach(x=>{x.disabled=true;if(+x.dataset.i===it.a)x.classList.add('ok')}); if(!ok)b.classList.add('ng');
     document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div><div class="exp">${esc(it.e)}</div><button class="btn" onclick="Q.i++;quizShow()">次へ</button>`;
@@ -215,17 +252,18 @@ function tapShow(){
   $app.innerHTML=`<div class="card"><div class="step">${T.mode==='drill'?'反復ドリル（画像）':'異常をタップ'} ${T.i+1}/${T.list.length}${it._again?'　もう一度':''}　習熟 ${'●'.repeat(boxOf(it.id))}${'○'.repeat(5-boxOf(it.id))}　${lvTag(it.lv)}</div>
    <div class="progress"><div style="width:${T.i/T.list.length*100}%"></div></div>
    <h3>${esc(it.prompt)}</h3>${viewerHTML(it.img)}
-   <button class="btn ghost" id="noAb">異常なし</button><div id="fb"></div></div>`;
+   ${it.binary?'<button class="btn" id="yesAb">異常あり</button>':''}<button class="btn ghost" id="noAb">異常なし</button>${it.binary?'<div class="sub">この画像には位置の注釈がないので、あり／なしで答えます。</div>':''}<div id="fb"></div></div>`;
   const card=$app.querySelector('.card'); let done=false;
   const finish=(ok,x,y)=>{ if(done)return; done=true; if(ok&&!it._again)T.score++; recordAnswer(it.id,ok); if(!ok&&T.mode==='drill'&&!it._again) T.list.splice(Math.min(T.list.length,T.i+4),0,Object.assign({},it,{_again:true}));
     const svg=svgOf(card);
     if(x!=null) svg.insertAdjacentHTML('beforeend',`<circle class="tapdot" cx="${x}" cy="${y}" r="1.2"/>`);
     if(it.regions) drawRegions(svg,it.regions);
     if(it.reveal) card.querySelector('.viewer img').src=IMG[it.reveal].src;
-    document.getElementById('noAb').disabled=true;
+    document.getElementById('noAb').disabled=true; const ya=document.getElementById('yesAb'); if(ya) ya.disabled=true;
     document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div>${it.regions?'<div class="sub">緑の枠＝正解の範囲（目安）'+(it.reveal?'。画像は注釈つきの版に切り替えました':'')+'</div>':''}<div class="exp">${esc(it.e)}</div><div class="credit">${esc(IMG[it.img].note)}</div><button class="btn" onclick="T.i++;tapShow()">次へ</button>`;
   };
-  bindTap(card,(x,y)=>finish(!it.normal&&hit(it.regions,x,y),x,y));
+  if(!it.binary) bindTap(card,(x,y)=>finish(!it.normal&&hit(it.regions,x,y),x,y));
+  else document.getElementById('yesAb').onclick=()=>finish(!it.normal);
   document.getElementById('noAb').onclick=()=>finish(!!it.normal);
 }
 
@@ -245,7 +283,7 @@ function caseShow(){
     $app.innerHTML=`<div class="card">${head}<div class="story">${esc(st.text)}</div>${st.vitals?`<div class="vitals">${esc(st.vitals)}</div>`:''}<button class="btn" onclick="C.i++;caseShow()">撮影へ進む</button></div>`;
   } else if(st.t==='mcq'){
     const order=shuffle(st.c.map((c,i)=>i));
-    $app.innerHTML=`<div class="card">${head}<h3>${esc(st.q)}</h3><div class="choices">${order.map(i=>`<button data-i="${i}">${esc(st.c[i])}</button>`).join('')}</div><div id="fb"></div></div>`;
+    $app.innerHTML=`<div class="card">${head}<h3>${esc(st.q)}</h3>${st.img?viewerHTML(st.img):''}<div class="choices">${order.map(i=>`<button data-i="${i}">${esc(st.c[i])}</button>`).join('')}</div><div id="fb"></div></div>`;
     $app.querySelectorAll('.choices button').forEach(b=>b.onclick=()=>{const ok=+b.dataset.i===st.a;C.n++;if(ok)C.score++;
       $app.querySelectorAll('.choices button').forEach(x=>{x.disabled=true;if(+x.dataset.i===st.a)x.classList.add('ok')});if(!ok)b.classList.add('ng');
       document.getElementById('fb').innerHTML=`<div class="${ok?'res-ok':'res-ng'}">${ok?'正解':'不正解'}</div><div class="exp">${esc(st.e)}</div><button class="btn" onclick="C.i++;caseShow()">次へ</button>`;});
@@ -284,6 +322,7 @@ function slideShapes(){
     if(s.t==='e') svg.insertAdjacentHTML('beforeend',`<ellipse class="mark anim" ${delay} cx="${s.x}" cy="${s.y}" rx="${s.rx}" ry="${s.ry}"/>`);
     if(s.t==='l'||s.t==='p') svg.insertAdjacentHTML('beforeend',`<polyline class="mark draw" ${delay} points="${s.pts.map(p=>p.join(',')).join(' ')}"/>`);
     if(s.t==='txt') svg.insertAdjacentHTML('beforeend',`<text class="lbl anim" ${delay} x="${s.x}" y="${s.y}">${esc(s.s)}</text>`);
+    if(s.t==='r') svg.insertAdjacentHTML('beforeend',`<rect class="mark anim" ${delay} x="${s.r[0]}" y="${s.r[1]}" width="${s.r[2]-s.r[0]}" height="${s.r[3]-s.r[1]}"/>`);
   });
 }
 document.addEventListener('keydown',e=>{ if(!document.querySelector('.subtitle'))return; if(e.key==='ArrowRight'&&S.i<CUR.slides.length-1)slideMove(1); if(e.key==='ArrowLeft'&&S.i>0)slideMove(-1); });
